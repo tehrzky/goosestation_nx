@@ -1,0 +1,20 @@
+name: Build Switch NRO
+
+on:
+  workflow_dispatch:  # This lets you manually press "Run" from your phone
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Build with Docker (Switch)
+        run: make docker-switch
+
+      - name: Upload the built NRO
+        uses: actions/upload-artifact@v4
+        with:
+          name: goosestation-switch
+          path: dist/
