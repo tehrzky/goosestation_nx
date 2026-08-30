@@ -29,23 +29,31 @@ jobs:
           mkdir -p .cache
           rm -rf .cache/RetroArch
           
-          # Clone the designated branch
+          # Clone designated branch
           git clone --branch deko3d-driver-shaders https://github.com/HueponiK/RetroArch.git .cache/RetroArch
           
-          # Apply the local goosestation patches
+          # Apply local patches
           cd .cache/RetroArch
           git apply ../../patches/retroarch/*.patch
           cd ../..
 
       - name: Build NRO via Docker
+        run: make docker-switch
+
+      - name: Locate and Stage Artifacts
         run: |
-          # Ensure Docker uses the pre-provisioned .cache directory
-          make docker-switch
+          mkdir -p build_output
+          # Find any .nro file in the workspace and copy to build_output
+          find . -type f -name "*.nro" -exec cp {} build_output/ \;
+          
+          # Check if any .nro was successfully copied
+          if [ -z "$(ls -A build_output)" ]; then
+            echo "Error: Compilation failed or no .nro binary was generated."
+            exit 1
+          fi
 
       - name: Upload NRO Artifact
         uses: actions/upload-artifact@v4
         with:
           name: goosestation-${{ env.LATEST_TAG }}
-          path: |
-            dist/*.nro
-            *.nro
+          path: build_output/*.nro
