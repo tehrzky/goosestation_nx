@@ -1,34 +1,51 @@
 name: Build Latest Tag for Switch
 
 on:
-  workflow_dispatch:  # You press "Run" from your phone
+  workflow_dispatch:
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      # 1. Fetch the entire git history (needed to see all tags)
-      - name: Checkout full repository
+      - name: Checkout main repository
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          submodules: 'recursive'
 
-      # 2. Automatically find the newest tag in the repo
-      - name: Get the latest tag
-        id: get_tag
-        run: echo "LATEST_TAG=$(git describe --tags --abbrev=0)" >> $GITHUB_ENV
+      - name: Fetch and set latest tag
+        run: |
+          git fetch --tags --force
+          LATEST_TAG=$(git tag --sort=-creatordate | head -n 1)
+          if [ -z "$LATEST_TAG" ]; then
+            echo "LATEST_TAG=latest" >> $GITHUB_ENV
+          else
+            echo "LATEST_TAG=$LATEST_TAG" >> $GITHUB_ENV
+            git checkout tags/$LATEST_TAG
+          fi
 
-      # 3. Switch the code to that specific tag
-      - name: Checkout the latest tag
-        run: git checkout ${{ env.LATEST_TAG }}
+      - name: Manually provision pinned RetroArch tree
+        run: |
+          mkdir -p .cache
+          rm -rf .cache/RetroArch
+          
+          # Clone the designated branch
+          git clone --branch deko3d-driver-shaders https://github.com/HueponiK/RetroArch.git .cache/RetroArch
+          
+          # Apply the local goosestation patches
+          cd .cache/RetroArch
+          git apply ../../patches/retroarch/*.patch
+          cd ../..
 
-      # 4. Build it using the official Docker command
-      - name: Build with Docker (Switch)
-        run: make docker-switch
+      - name: Build NRO via Docker
+        run: |
+          # Ensure Docker uses the pre-provisioned .cache directory
+          make docker-switch
 
-      # 5. Upload the NRO, naming the file after the tag so you know which version it is
-      - name: Upload the built NRO
+      - name: Upload NRO Artifact
         uses: actions/upload-artifact@v4
         with:
           name: goosestation-${{ env.LATEST_TAG }}
-          path: dist/
+          path: |
+            dist/*.nro
+            *.nro
